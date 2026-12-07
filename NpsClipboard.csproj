@@ -1,0 +1,85 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- 必须与主程序 NotchPeninsula.csproj 完全一致，否则插件无法被加载 -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+
+    <!-- 插件是类库，产物为 dll -->
+    <OutputType>Library</OutputType>
+    <AssemblyName>NpsClipboard</AssemblyName>
+    <RootNamespace>NpsClipboard</RootNamespace>
+
+    <!-- ★ 版本号唯一真源：改这里一处即可，入口类运行时读 AssemblyInformationalVersion。 -->
+    <Version>1.1.4</Version>
+
+    <!-- ★ 作者元数据：与入口类 Author 属性填同一个值，
+         保证宿主走哪条回退路径都显示「拾光梦」。值为中文，本文件以 UTF-8 保存。 -->
+    <Authors>拾光梦</Authors>
+    <Company>拾光梦</Company>
+
+    <!-- 插件运行时不需要 pdb，便于单文件分发 -->
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 引用主程序，只为拿到 INotchPlugin / IPluginHost / IWidget / IDetailPage 等接口定义。
+         Private="false"：不要把宿主 dll 复制进插件包 —— 运行时这些类型统一走主程序那一份。 -->
+    <ProjectReference Include="..\NotchPeninsula\NotchPeninsula.csproj" Private="false" />
+
+    <!-- 绘制接口需要 SkiaSharp 类型；ExcludeAssets="runtime" 保证不把 SkiaSharp.dll 打进插件包（宿主已自带同版本） -->
+    <PackageReference Include="SkiaSharp" Version="2.88.8" PrivateAssets="all" ExcludeAssets="runtime" />
+
+    <!-- tests 是独立的验证工程（不属于插件运行时），不参与插件编译 -->
+    <Compile Remove="tests\**" />
+    <None Remove="tests\**" />
+    <Content Remove="tests\**" />
+    <EmbeddedResource Remove="tests\**" />
+  </ItemGroup>
+
+  <!--
+    ★ 随附文档内嵌（单文件分发）★
+    插件目录里只放 NpsClipboard.dll，配置教程与更新日志图也能照常使用。
+    ⚠️ 内嵌内容是编译期快照 —— 发布流程必须「先生成 更新日志.png，后编译」。
+    文件名是中文，LogicalName 必须钉死成 ASCII 名字。
+  -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)配置教程.md"
+                      LogicalName="NpsClipboard.doc.tutorial.md" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)更新日志.png"
+                      LogicalName="NpsClipboard.doc.changelog.png" />
+  </ItemGroup>
+
+  <!--
+    打包目标：把插件编译产物复制成 dist/NpsClipboard/ 分发包，
+    只含入口 dll + plugin.json，可直接整体拷进主程序的 plugins 目录（或只拷 dll 平铺）。
+  -->
+  <Target Name="PackPlugin" AfterTargets="Build">
+    <PropertyGroup>
+      <PluginDistDir>$(MSBuildThisFileDirectory)dist\NpsClipboard\</PluginDistDir>
+    </PropertyGroup>
+    <MakeDir Directories="$(PluginDistDir)" />
+    <Copy SourceFiles="$(TargetDir)$(AssemblyName).dll" DestinationFolder="$(PluginDistDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)plugin.json" DestinationFolder="$(PluginDistDir)" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="[NpsClipboard] 插件已打包到: $(PluginDistDir)" />
+  </Target>
+
+  <!--
+    开发便利目标：宿主已安装在 D:\NotchPeninsula 时，把插件 dll 拷进其 plugins 目录（平铺布局），
+    编译完成即装即用。宿主未安装时该目标静默跳过（不阻塞插件自身的构建）。
+  -->
+  <Target Name="InstallToHostPlugins" AfterTargets="PackPlugin">
+    <PropertyGroup>
+      <HostPluginDir>D:\NotchPeninsula\plugins</HostPluginDir>
+    </PropertyGroup>
+    <MakeDir Directories="$(HostPluginDir)" />
+    <Copy SourceFiles="$(TargetDir)$(AssemblyName).dll" DestinationFolder="$(HostPluginDir)" SkipUnchangedFiles="true"
+          Condition="Exists('$(HostPluginDir)')" />
+    <Message Importance="high" Text="[NpsClipboard] 已同时安装到宿主插件目录: $(HostPluginDir)"
+             Condition="Exists('$(HostPluginDir)')" />
+  </Target>
+
+</Project>

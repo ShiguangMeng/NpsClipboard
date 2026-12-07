@@ -1,0 +1,18 @@
+# 构建产物
+bin/
+obj/
+dist/
+
+# 本地工具链与调试产物
+.tools/
+.workbuddy/
+backups/
+*.zip
+*.nupkg
+*.dmp
+*.log
+
+# IDE
+.vs/
+*.user
+*.suo
